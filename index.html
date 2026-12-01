@@ -1540,7 +1540,9 @@ F.forEach(k=>$(k).addEventListener('input',()=>{clearErr(k);render();}));
 $('blood').addEventListener('change',render);
 $('dob').addEventListener('change',()=>{clearErr('dob');render();});
 $('name').addEventListener('blur',()=>{$('name').value=$('name').value.replace(/\s+/g,' ').trim().toUpperCase();render();});
-$('passport').addEventListener('input',()=>{const p=$('passport');p.value=p.value.toUpperCase().replace(/[^A-Z0-9]/g,'');});
+/* passport: letters first, then digits; a letter O typed after the first two characters is a zero */
+function fixPassport(v){v=v.toUpperCase().replace(/[^A-Z0-9]/g,'');return v.slice(0,2)+v.slice(2).replace(/O/g,'0');}
+$('passport').addEventListener('input',()=>{const p=$('passport');const v=fixPassport(p.value);if(v!==p.value){p.value=v;render();}});
 
 $('photo').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -1578,7 +1580,7 @@ function validate(){
   need('faculty','Please write your faculty or institute.');
   need('klass','Please write your class.');
   if(need('dob','Please choose your date of birth.')&&($('dob').value<$('dob').min||$('dob').value>$('dob').max)){showErr('dob','Check the date of birth.');ok=false;}
-  if(need('passport','Please write your passport number.')&&!/^[A-Z]{1,2}[0-9]{6,8}$/.test(val('passport').toUpperCase())){showErr('passport','Check the passport number (e.g. EM0354520).');ok=false;}
+  if(need('passport','Please write your passport number.')&&!/^[A-Z]{1,2}[0-9]{6,8}$/.test(val('passport').toUpperCase())){showErr('passport','পাসপোর্ট নম্বর মিলছে না। শুরুতে ১-২টা ইংরেজি অক্ষর, তারপর সংখ্যা (যেমন EM0354520)।');ok=false;}
   if(!$('blood').value){showErr('blood','Please choose your blood group.');ok=false;}
   if(need('mobile','Please write your mobile number.')&&!/^\+?[0-9 ]{10,15}$/.test(val('mobile'))){showErr('mobile','Check the mobile number.');ok=false;}
   if(!feeChoice()){$('e-fee').textContent='ফি কার কাছে জমা দিয়েছেন, সেটা বাছাই করুন।';ok=false;}
