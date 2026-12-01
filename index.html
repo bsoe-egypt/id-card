@@ -115,12 +115,11 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
         <input id="university" name="university" list="unis" maxlength="40" required><div class="err" id="e-university"></div>
         <datalist id="unis"><option>Al-Azhar University</option><option>Cairo University</option><option>Ain Shams University</option><option>Alexandria University</option></datalist></div>
 
-      <div class="row">
-        <div><label for="faculty">Faculty / Institute</label>
-          <input id="faculty" name="faculty" maxlength="40" required><div class="err" id="e-faculty"></div></div>
-        <div><label for="klass">Class</label>
-          <input id="klass" name="klass" maxlength="40" placeholder="e.g. 2nd Year" required><div class="err" id="e-klass"></div></div>
-      </div>
+      <div><label for="faculty">Faculty / Institute</label>
+        <input id="faculty" name="faculty" maxlength="40" placeholder="e.g. Islamic Theology / Islamic Studies / Ma'had" required><div class="err" id="e-faculty"></div></div>
+
+      <div><label for="klass">Class</label>
+        <input id="klass" name="klass" maxlength="40" placeholder="e.g. 2nd Year" required><div class="err" id="e-klass"></div></div>
 
       <div class="row">
         <div><label for="dob">Date of birth <small>(জন্ম তারিখ)</small></label>
@@ -142,6 +141,10 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
       <p class="total">কার্ড ফি ১০০ + সদস্য ফি ১৫০ = <b>মোট ২৫০ পাউন্ড</b>। কার কাছে জমা দিয়েছেন?</p>
       <div class="opts" id="opts" role="radiogroup" aria-label="Fee paid to"></div>
       <div class="err" id="e-fee"></div>
+      <div id="ipBox" hidden style="margin-top:12px">
+        <label for="ipFrom">InstaPay: যে নম্বর থেকে টাকা পাঠিয়েছেন <small>(অ্যাডমিন মিলিয়ে দেখবেন)</small></label>
+        <input id="ipFrom" name="ipFrom" type="tel" inputmode="tel" maxlength="16" placeholder="01xxxxxxxxx"><div class="err" id="e-ipFrom"></div>
+      </div>
     </div>
 
     <div class="actions">
@@ -1452,7 +1455,9 @@ const F=['name','university','faculty','klass','dob','passport','blood','mobile'
 $('opts').innerHTML=FEE.map((f,i)=>'<label class="opt"><input type="radio" name="fee" value="'+i+'"><b></b><span></span><span></span></label>').join('');
 [...$('opts').children].forEach((el,i)=>{const f=FEE[i];el.querySelector('b').textContent=f.area;const sp=el.querySelectorAll('span');sp[0].textContent=f.who;
   const a=document.createElement('a');a.href='tel:'+f.tel.replace(/\s/g,'');a.textContent=(i===4?'InstaPay নম্বর: ':'যোগাযোগ: ')+f.tel;sp[1].appendChild(a);});
-$('opts').addEventListener('change',()=>{$('e-fee').textContent='';});
+function isInsta(){const f=feeChoice();return !!f&&f.area==='InstaPay';}
+$('opts').addEventListener('change',()=>{$('e-fee').textContent='';$('ipBox').hidden=!isInsta();if(isInsta())$('ipFrom').focus();});
+$('ipFrom').addEventListener('input',()=>{$('e-ipFrom').textContent='';$('ipFrom').removeAttribute('aria-invalid');});
 function feeChoice(){const r=document.querySelector('input[name=fee]:checked');return r?FEE[+r.value]:null;}
 function feeText(){const f=feeChoice();return !f?'':(f.area==='InstaPay'?'InstaPay ('+f.tel+')':f.area+' — '+f.who);}
 function dobText(){const v=$('dob').value;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]:'';}
@@ -1577,6 +1582,7 @@ function validate(){
   if(!$('blood').value){showErr('blood','Please choose your blood group.');ok=false;}
   if(need('mobile','Please write your mobile number.')&&!/^\+?[0-9 ]{10,15}$/.test(val('mobile'))){showErr('mobile','Check the mobile number.');ok=false;}
   if(!feeChoice()){$('e-fee').textContent='ফি কার কাছে জমা দিয়েছেন, সেটা বাছাই করুন।';ok=false;}
+  else if(isInsta()&&!/^\+?[0-9 ]{10,15}$/.test(val('ipFrom'))){$('e-ipFrom').textContent=val('ipFrom')?'নম্বরটা ঠিক আছে কিনা দেখুন।':'যে নম্বর থেকে InstaPay পাঠিয়েছেন, সেটা লিখুন।';$('ipFrom').setAttribute('aria-invalid','true');ok=false;}
   return ok;
 }
 function say(t,good){const m=$('msg');m.textContent=t;m.className='msg on '+(good?'ok':'bad');}
@@ -1588,7 +1594,7 @@ $('f').addEventListener('submit',e=>{
   const c=sideCanvas(drawFront),b=sideCanvas(drawBack);
   pending={front:c.toDataURL('image/png'),back:b.toDataURL('image/png')};
   $('pvF').src=pending.front;$('pvB').src=pending.back;
-  $('pvFee').textContent='ফি (২৫০ পাউন্ড) জমা: '+feeText();
+  $('pvFee').textContent='ফি (২৫০ পাউন্ড) জমা: '+feeText()+(isInsta()?' — পাঠানো নম্বর: '+val('ipFrom'):'');
   $('ov').classList.add('on');$('go').focus();
 });
 let pending=null,busy=false;
@@ -1600,7 +1606,7 @@ $('go').onclick=async()=>{
   if(busy||!pending)return;
   if(!/^https:\/\/script\.google\.com\//.test(SCRIPT_URL)){closeDlg();say('এখনো জমা নেওয়া শুরু হয়নি। শীঘ্রই চালু হবে।',false);return;}
   busy=true;const g=$('go');g.disabled=true;$('back').disabled=true;g.textContent='জমা হচ্ছে…';
-  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),front:pending.front,back:pending.back};
+  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayFrom:isInsta()?val('ipFrom'):'',front:pending.front,back:pending.back};
   try{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
     const j=await r.json();

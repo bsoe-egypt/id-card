@@ -11,17 +11,19 @@
  *  - When Status is "Approved" or "Printed", the row is locked:
  *    a new submission with that passport number is refused, and the admin
  *    corrects mistakes directly in the sheet.
+ *
+ * Columns are found by their header name in row 1, so columns can be moved
+ * or added by hand; a missing column is added at the end automatically.
  */
 
 const SHEET_NAME = 'Submissions';
 const FOLDER_NAME = 'BSOE ID Cards';
 const STATUSES = ['Pending', 'Approved', 'Printed'];
 const HEADERS = ['Status', 'Submitted at', 'Updated at', 'Name', 'University', 'Faculty/Inst', 'Class',
-  'Date of Birth', 'Passport No', 'Blood', 'Mobile No', 'Designation', 'Fee paid to', 'Card front', 'Card back', 'Times submitted'];
-const C = {};                       // column numbers by header, 1-based
-HEADERS.forEach((h, i) => C[h] = i + 1);
+  'Date of Birth', 'Passport No', 'Blood', 'Mobile No', 'Designation', 'Fee paid to', 'InstaPay from', 'Card front', 'Card back', 'Times submitted'];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const AUTO_APPROVE_MS = 24 * 60 * 60 * 1000;
+const INSTAPAY = 'InstaPay (01214501555)';
 const FEE_OPTIONS = ['তাব্বা — ইনজামুল হক রাফি', 'দাররাসা, সায়্যিদা আয়েশা — আবু সুফিয়ান', 'আশের, যাহরা — আব্দুর রহমান',
   'আব্দু বাসা, ময়দানুল গায়শ, বাবুশ শারিয়াহ — মাহমুদুন নবী', 'InstaPay (01214501555)'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -37,14 +39,17 @@ function doPost(e) {
 
     ensureTrigger_();
     const sheet = sheet_();
-    const row = findPassport_(sheet, s.passport);
+    const col = columns_(sheet);
+    const width = sheet.getLastColumn();
+    const row = findPassport_(sheet, col, s.passport);
+    const get = (r, h) => r[col[h] - 1];
     let old = null;
     if (row) {
-      old = sheet.getRange(row, 1, 1, HEADERS.length).getValues()[0];
-      let status = String(old[C['Status'] - 1] || 'Pending');
-      if (status === 'Pending' && isDue_(old[C['Submitted at'] - 1], new Date())) {
+      old = sheet.getRange(row, 1, 1, width).getValues()[0];
+      let status = String(get(old, 'Status') || 'Pending');
+      if (status === 'Pending' && isDue_(get(old, 'Submitted at'), new Date())) {
         status = 'Approved';
-        sheet.getRange(row, C['Status']).setValue(status);
+        sheet.getRange(row, col['Status']).setValue(status);
       }
       if (status !== 'Pending') {
         return json_({ ok: false, locked: true,
@@ -62,19 +67,24 @@ function doPost(e) {
       'Status': 'Pending', 'Updated at': now, 'Name': s.name, 'University': s.university,
       'Faculty/Inst': s.faculty, 'Class': s.klass, 'Date of Birth': "'" + s.dobText, 'Passport No': "'" + s.passport, 'Blood': s.blood,
       'Mobile No': "'" + s.mobile, 'Designation': s.designation, 'Fee paid to': s.fee,
+      'InstaPay from': s.instapayFrom ? "'" + s.instapayFrom : '',
       'Card front': front.getUrl(), 'Card back': back.getUrl()
     };
     if (row) {
-      trashOld_(old[C['Card front'] - 1]);
-      trashOld_(old[C['Card back'] - 1]);
-      values['Submitted at'] = old[C['Submitted at'] - 1];
-      values['Times submitted'] = (Number(old[C['Times submitted'] - 1]) || 1) + 1;
-      sheet.getRange(row, 1, 1, HEADERS.length).setValues([HEADERS.map(h => values[h])]);
+      trashOld_(get(old, 'Card front'));
+      trashOld_(get(old, 'Card back'));
+      values['Submitted at'] = get(old, 'Submitted at');
+      values['Times submitted'] = (Number(get(old, 'Times submitted')) || 1) + 1;
+      const out = old.slice();           // keep any extra columns the admin added
+      HEADERS.forEach(h => out[col[h] - 1] = values[h]);
+      sheet.getRange(row, 1, 1, width).setValues([out]);
       return json_({ ok: true, updated: true });
     }
     values['Submitted at'] = now;
     values['Times submitted'] = 1;
-    sheet.appendRow(HEADERS.map(h => values[h]));
+    const out = new Array(width).fill('');
+    HEADERS.forEach(h => out[col[h] - 1] = values[h]);
+    sheet.appendRow(out);
     return json_({ ok: true, updated: false });
   } catch (x) {
     return json_({ ok: false, error: 'Server error. Please try again.' });
@@ -92,7 +102,8 @@ function clean_(d) {
   return {
     name: t(d.name).toUpperCase(), university: t(d.university), faculty: t(d.faculty),
     klass: t(d.klass), dob: t(d.dob), passport: t(d.passport).toUpperCase().replace(/[^A-Z0-9]/g, ''),
-    blood: t(d.blood), mobile: t(d.mobile), designation: t(d.designation) || 'Member', fee: String(d.fee || '').trim()
+    blood: t(d.blood), mobile: t(d.mobile), designation: t(d.designation) || 'Member', fee: String(d.fee || '').trim(),
+    instapayFrom: t(d.instapayFrom)
   };
 }
 
@@ -107,6 +118,11 @@ function check_(s, d) {
   if (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].indexOf(s.blood) < 0) return 'Check the blood group.';
   if (!/^\+?[0-9 ]{10,15}$/.test(s.mobile)) return 'Check the mobile number.';
   if (FEE_OPTIONS.indexOf(s.fee) < 0) return 'Choose who you paid the fee to.';
+  if (s.fee === INSTAPAY) {
+    if (!/^\+?[0-9 ]{10,15}$/.test(s.instapayFrom)) return 'Write the number you sent the InstaPay payment from.';
+  } else {
+    s.instapayFrom = '';
+  }
   for (const k of ['front', 'back']) {
     if (typeof d[k] !== 'string' || d[k].indexOf('data:image/png;base64,') !== 0) return 'Card image missing.';
   }
@@ -125,14 +141,31 @@ function trashOld_(url) {
   try { DriveApp.getFileById(m[0]).setTrashed(true); } catch (x) {}
 }
 
-function findPassport_(sheet, passport) {
+function findPassport_(sheet, col, passport) {
   const last = sheet.getLastRow();
   if (last < 2) return 0;
-  const vals = sheet.getRange(2, C['Passport No'], last - 1, 1).getValues();
+  const vals = sheet.getRange(2, col['Passport No'], last - 1, 1).getValues();
   for (let i = 0; i < vals.length; i++) {
     if (String(vals[i][0]).replace(/^'/, '').toUpperCase() === passport) return i + 2;
   }
   return 0;
+}
+
+/** Column number (1-based) of every header; adds any missing header at the end. */
+function columns_(sh) {
+  const width = Math.max(sh.getLastColumn(), 1);
+  const row1 = sh.getRange(1, 1, 1, width).getValues()[0].map(v => String(v).trim());
+  const col = {};
+  row1.forEach((h, i) => { if (h && !col[h]) col[h] = i + 1; });
+  let next = row1.length + 1;
+  while (next > 1 && !row1[next - 2]) next--;      // first empty column after the last header
+  HEADERS.forEach(h => {
+    if (!col[h]) {
+      sh.getRange(1, next).setValue(h).setFontWeight('bold').setBackground('#054a4f').setFontColor('#ffffff');
+      col[h] = next++;
+    }
+  });
+  return col;
 }
 
 function sheet_() {
@@ -140,12 +173,13 @@ function sheet_() {
   const sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('SHEET_READY') !== 'yes') {
-    // header row, colours and the Status dropdown (also for a tab made by hand beforehand)
-    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS])
-      .setFontWeight('bold').setBackground('#054a4f').setFontColor('#ffffff');
+    // first run: header row, colours and the Status dropdown
+    if (sh.getLastColumn() === 0) sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    const col = columns_(sh);
+    sh.getRange(1, 1, 1, sh.getLastColumn()).setFontWeight('bold').setBackground('#054a4f').setFontColor('#ffffff');
     sh.setFrozenRows(1);
     const rule = SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build();
-    sh.getRange(2, C['Status'], sh.getMaxRows() - 1, 1).setDataValidation(rule);
+    sh.getRange(2, col['Status'], sh.getMaxRows() - 1, 1).setDataValidation(rule);
     props.setProperty('SHEET_READY', 'yes');
   }
   return sh;
@@ -175,14 +209,14 @@ function autoApprove() {
   lock.waitLock(30000);
   try {
     const sh = sheet_();
+    const col = columns_(sh);
     const last = sh.getLastRow();
     if (last < 2) return;
-    const range = sh.getRange(2, 1, last - 1, HEADERS.length);
-    const vals = range.getValues();
+    const vals = sh.getRange(2, 1, last - 1, sh.getLastColumn()).getValues();
     const now = new Date();
     vals.forEach((r, i) => {
-      if (String(r[C['Status'] - 1] || 'Pending') === 'Pending' && isDue_(r[C['Submitted at'] - 1], now)) {
-        sh.getRange(i + 2, C['Status']).setValue('Approved');
+      if (String(r[col['Status'] - 1] || 'Pending') === 'Pending' && isDue_(r[col['Submitted at'] - 1], now)) {
+        sh.getRange(i + 2, col['Status']).setValue('Approved');
       }
     });
   } finally {
