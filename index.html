@@ -1515,9 +1515,11 @@ function drawFront(c){
   c.fillStyle='#d6b04a';c.font='700 24px Amiri, serif';c.direction='rtl';c.fillText(DESIG.ar,271,557);c.direction='ltr';
   c.textAlign='left';
 }
+/* QR = link to the info page; the student's details travel in the #part of the link (never sent to a server) */
+const CHECK_URL='https://bsoe-egypt.github.io/id-card/c.html#';
 function qrText(){
-  /* short labels keep the code light enough to scan on a printed card */
-  return ['BSOE Egypt ID',val('name').toUpperCase(),val('university'),val('faculty'),val('klass'),'DOB: '+dobText(),'Passport: '+val('passport').toUpperCase(),'Blood: '+$('blood').value,val('mobile')].join('\n');
+  const enc=v=>encodeURIComponent(String(v||'').replace(/[~_]/g,'-')).replace(/%20/g,'_');
+  return CHECK_URL+['1',val('name').toUpperCase(),val('university'),val('faculty'),val('klass'),$('dob').value,val('passport').toUpperCase(),$('blood').value,val('mobile')].map(enc).join('~');
 }
 function drawBack(c){
   c.drawImage(imgB,0,0,1050,600);
