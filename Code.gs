@@ -137,14 +137,16 @@ function findPassport_(sheet, passport) {
 
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(SHEET_NAME);
-  if (!sh) {
-    sh = ss.insertSheet(SHEET_NAME);
-    sh.appendRow(HEADERS);
+  const sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SHEET_READY') !== 'yes') {
+    // header row, colours and the Status dropdown (also for a tab made by hand beforehand)
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS])
+      .setFontWeight('bold').setBackground('#054a4f').setFontColor('#ffffff');
     sh.setFrozenRows(1);
-    sh.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold').setBackground('#054a4f').setFontColor('#ffffff');
     const rule = SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build();
     sh.getRange(2, C['Status'], sh.getMaxRows() - 1, 1).setDataValidation(rule);
+    props.setProperty('SHEET_READY', 'yes');
   }
   return sh;
 }
