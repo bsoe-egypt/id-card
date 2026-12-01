@@ -14,14 +14,19 @@
  *
  * Columns are found by their header name in row 1, so columns can be moved
  * or added by hand; a missing column is added at the end automatically.
+ *
+ * QR code: the card's QR holds a random 16-character Card ID. The info page
+ * (c.html) calls doGet with it and gets the student's photo, details and Status.
  */
 
 const SHEET_NAME = 'Submissions';
 const FOLDER_NAME = 'BSOE ID Cards';
 const STATUSES = ['Pending', 'Approved', 'Printed'];
 const HEADERS = ['Status', 'Submitted at', 'Updated at', 'Name', 'University', 'Faculty/Inst', 'Class',
-  'Date of Birth', 'Passport No', 'Blood', 'Mobile No', 'Designation', 'Fee paid to', 'InstaPay from', 'Card front', 'Card back', 'Times submitted'];
+  'Date of Birth', 'Passport No', 'Blood', 'Mobile No', 'Designation', 'Fee paid to', 'InstaPay from', 'Card front', 'Card back', 'Times submitted',
+  'Card ID', 'Photo'];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 400 * 1024;
 const AUTO_APPROVE_MS = 24 * 60 * 60 * 1000;
 const INSTAPAY = 'InstaPay (01214501555)';
 const FEE_OPTIONS = ['তাব্বা — ইনজামুল হক রাফি', 'দাররাসা, সায়্যিদা আয়েশা — আবু সুফিয়ান', 'আশের, যাহরা — আব্দুর রহমান',
@@ -62,17 +67,21 @@ function doPost(e) {
     const base = s.passport + '_' + s.name.replace(/[^A-Z0-9]+/g, '-');
     const front = saveImage_(folder, base + '_front.png', d.front);
     const back = saveImage_(folder, base + '_back.png', d.back);
+    const photo = d.photo ? saveImage_(folder, base + '_photo.jpg', d.photo, 'image/jpeg') : null;
 
     const values = {
       'Status': 'Pending', 'Updated at': now, 'Name': s.name, 'University': s.university,
       'Faculty/Inst': s.faculty, 'Class': s.klass, 'Date of Birth': "'" + s.dobText, 'Passport No': "'" + s.passport, 'Blood': s.blood,
       'Mobile No': "'" + s.mobile, 'Designation': s.designation, 'Fee paid to': s.fee,
       'InstaPay from': s.instapayFrom ? "'" + s.instapayFrom : '',
-      'Card front': front.getUrl(), 'Card back': back.getUrl()
+      'Card front': front.getUrl(), 'Card back': back.getUrl(),
+      'Card ID': s.token || (old ? get(old, 'Card ID') : ''),
+      'Photo': photo ? photo.getUrl() : (old ? get(old, 'Photo') : '')
     };
     if (row) {
       trashOld_(get(old, 'Card front'));
       trashOld_(get(old, 'Card back'));
+      if (photo) trashOld_(get(old, 'Photo'));
       values['Submitted at'] = get(old, 'Submitted at');
       values['Times submitted'] = (Number(get(old, 'Times submitted')) || 1) + 1;
       const out = old.slice();           // keep any extra columns the admin added
@@ -93,8 +102,26 @@ function doPost(e) {
   }
 }
 
-function doGet() {
-  return json_({ ok: true, service: 'BSOE ID card' });
+/** ?t=<Card ID> -> the student's details, photo and Status for the QR info page. */
+function doGet(e) {
+  const t = String((e && e.parameter && e.parameter.t) || '');
+  if (!t) return json_({ ok: true, service: 'BSOE ID card' });
+  if (!/^[A-Za-z0-9]{16}$/.test(t)) return json_({ ok: false, notFound: true });
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) return json_({ ok: false, notFound: true });
+  const col = columns_(sh);
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues();
+  const r = vals.find(v => String(v[col['Card ID'] - 1]) === t);
+  if (!r) return json_({ ok: false, notFound: true });
+  const g = h => String(r[col[h] - 1] == null ? '' : r[col[h] - 1]).replace(/^'/, '');
+  let photo = '';
+  const m = g('Photo').match(/[-\w]{25,}/);
+  if (m) {
+    try { photo = 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(m[0]).getBlob().getBytes()); } catch (x) {}
+  }
+  return json_({ ok: true, status: g('Status') || 'Pending', name: g('Name'), university: g('University'),
+    faculty: g('Faculty/Inst'), klass: g('Class'), dob: g('Date of Birth'), passport: g('Passport No'),
+    blood: g('Blood'), mobile: g('Mobile No'), designation: g('Designation'), photo: photo });
 }
 
 function clean_(d) {
@@ -103,7 +130,7 @@ function clean_(d) {
     name: t(d.name).toUpperCase(), university: t(d.university), faculty: t(d.faculty),
     klass: t(d.klass), dob: t(d.dob), passport: t(d.passport).toUpperCase().replace(/[^A-Z0-9]/g, ''),
     blood: t(d.blood), mobile: t(d.mobile), designation: t(d.designation) || 'Member', fee: String(d.fee || '').trim(),
-    instapayFrom: t(d.instapayFrom)
+    instapayFrom: t(d.instapayFrom), token: String(d.token || '').trim()
   };
 }
 
@@ -123,16 +150,18 @@ function check_(s, d) {
   } else {
     s.instapayFrom = '';
   }
+  if (s.token && !/^[A-Za-z0-9]{16}$/.test(s.token)) return 'Card code is not valid. Reload the page.';
+  if (d.photo && (typeof d.photo !== 'string' || d.photo.indexOf('data:image/jpeg;base64,') !== 0)) return 'Photo missing.';
   for (const k of ['front', 'back']) {
     if (typeof d[k] !== 'string' || d[k].indexOf('data:image/png;base64,') !== 0) return 'Card image missing.';
   }
   return '';
 }
 
-function saveImage_(folder, name, dataUrl) {
+function saveImage_(folder, name, dataUrl, type) {
   const bytes = Utilities.base64Decode(dataUrl.split(',')[1]);
-  if (bytes.length > MAX_IMAGE_BYTES) throw new Error('image too large');
-  return folder.createFile(Utilities.newBlob(bytes, 'image/png', name));
+  if (bytes.length > (type ? MAX_PHOTO_BYTES : MAX_IMAGE_BYTES)) throw new Error('image too large');
+  return folder.createFile(Utilities.newBlob(bytes, type || 'image/png', name));
 }
 
 function trashOld_(url) {

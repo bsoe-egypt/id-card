@@ -1516,10 +1516,17 @@ function drawFront(c){
   c.textAlign='left';
 }
 /* QR = link to the info page; the student's details travel in the #part of the link (never sent to a server) */
-const CHECK_URL='https://bsoe-egypt.github.io/id-card/c.html#';
-function qrText(){
-  const enc=v=>encodeURIComponent(String(v||'').replace(/[~_]/g,'-')).replace(/%20/g,'_');
-  return CHECK_URL+['1',val('name').toUpperCase(),val('university'),val('faculty'),val('klass'),$('dob').value,val('passport').toUpperCase(),$('blood').value,val('mobile')].map(enc).join('~');
+/* QR = link to the info page with this card's random code; the page fetches photo + details from the sheet */
+const CHECK_URL='https://bsoe-egypt.github.io/id-card/c.html#t=';
+const TOKEN=(()=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';const r=new Uint8Array(16);crypto.getRandomValues(r);return Array.from(r,x=>a[x%62]).join('');})();
+function qrText(){return CHECK_URL+TOKEN;}
+/* the cropped photo exactly as on the card, at 2x, as a small JPEG for the QR page */
+function photoJpeg(){
+  if(!photo)return '';
+  const k=2,t=document.createElement('canvas');t.width=PH.w*k;t.height=PH.h*k;const c=t.getContext('2d');
+  const sc=Math.max(PH.w/photo.width,PH.h/photo.height)*zoom,w=photo.width*sc,h=photo.height*sc;
+  c.drawImage(photo,((PH.w-w)/2+off.x)*k,((PH.h-h)/2+off.y)*k,w*k,h*k);
+  return t.toDataURL('image/jpeg',0.85);
 }
 function drawBack(c){
   c.drawImage(imgB,0,0,1050,600);
@@ -1610,7 +1617,7 @@ $('go').onclick=async()=>{
   if(busy||!pending)return;
   if(!/^https:\/\/script\.google\.com\//.test(SCRIPT_URL)){closeDlg();say('এখনো জমা নেওয়া শুরু হয়নি। শীঘ্রই চালু হবে।',false);return;}
   busy=true;const g=$('go');g.disabled=true;$('back').disabled=true;g.textContent='জমা হচ্ছে…';
-  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayFrom:isInsta()?val('ipFrom'):'',front:pending.front,back:pending.back};
+  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayFrom:isInsta()?val('ipFrom'):'',token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
   try{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
     const j=await r.json();
