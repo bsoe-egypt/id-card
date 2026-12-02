@@ -38,6 +38,7 @@ function doPost(e) {
   try {
     lock.waitLock(30000);
     const d = JSON.parse(e.postData.contents);
+    if (d.action === 'fixback') return fixBack_(d);
     const s = clean_(d);
     const err = check_(s, d);
     if (err) return json_({ ok: false, error: err });
@@ -273,4 +274,32 @@ function setup() {
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('autoApprove').timeBased().everyHours(1).create();
   Logger.log('Hourly auto-approve trigger is on.');
+}
+
+/**
+ * Admin only: replace one card's back image (e.g. after a template correction).
+ * Needs the script property FIX_KEY (Project Settings -> Script properties); delete it to switch this off.
+ * Keeps Status, dates and Times submitted; only the 'Card back' file and link change.
+ */
+function fixBack_(d) {
+  const key = PropertiesService.getScriptProperties().getProperty('FIX_KEY');
+  if (!key || d.key !== key) return json_({ ok: false, error: 'forbidden' });
+  const t = String(d.token || '');
+  if (!/^[A-Za-z0-9]{16}$/.test(t)) return json_({ ok: false, error: 'bad token' });
+  if (typeof d.back !== 'string' || d.back.indexOf('data:image/png;base64,') !== 0) return json_({ ok: false, error: 'image missing' });
+  const sheet = sheet_();
+  const col = columns_(sheet);
+  const last = sheet.getLastRow();
+  if (last < 2) return json_({ ok: false, notFound: true });
+  const ids = sheet.getRange(2, col['Card ID'], last - 1, 1).getValues();
+  let r = -1;
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === t) { r = i + 2; break; }
+  if (r < 0) return json_({ ok: false, notFound: true });
+  const oldUrl = sheet.getRange(r, col['Card back']).getValue();
+  const passport = String(sheet.getRange(r, col['Passport No']).getValue()).replace(/^'/, '');
+  const name = String(sheet.getRange(r, col['Name']).getValue());
+  const file = saveImage_(folder_(), passport + '_' + name.replace(/[^A-Z0-9]+/g, '-') + '_back.png', d.back);
+  sheet.getRange(r, col['Card back']).setValue(file.getUrl());
+  trashOld_(oldUrl);
+  return json_({ ok: true, row: r });
 }
