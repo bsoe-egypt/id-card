@@ -144,6 +144,8 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
       <div id="ipBox" hidden style="margin-top:12px">
         <label for="ipFrom">InstaPay: যে নম্বর থেকে টাকা পাঠিয়েছেন <small>(অ্যাডমিন মিলিয়ে দেখবেন)</small></label>
         <input id="ipFrom" name="ipFrom" type="tel" inputmode="tel" maxlength="16" placeholder="01xxxxxxxxx"><div class="err" id="e-ipFrom"></div>
+        <label for="ipUser" style="margin-top:12px">InstaPay ইউজারনেম <small>(যে অ্যাকাউন্ট থেকে পাঠিয়েছেন)</small></label>
+        <input id="ipUser" name="ipUser" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" placeholder="যেমন name@instapay"><div class="err" id="e-ipUser"></div>
       </div>
     </div>
 
@@ -1455,9 +1457,11 @@ const F=['name','university','faculty','klass','dob','passport','blood','mobile'
 $('opts').innerHTML=FEE.map((f,i)=>'<label class="opt"><input type="radio" name="fee" value="'+i+'"><b></b><span></span><span></span></label>').join('');
 [...$('opts').children].forEach((el,i)=>{const f=FEE[i];el.querySelector('b').textContent=f.area;const sp=el.querySelectorAll('span');sp[0].textContent=f.who;
   const a=document.createElement('a');a.href='tel:'+f.tel.replace(/\s/g,'');a.textContent=(i===4?'InstaPay নম্বর: ':'যোগাযোগ: ')+f.tel;sp[1].appendChild(a);});
+function ipUserVal(){return $('ipUser').value.replace(/\s+/g,'');}
 function isInsta(){const f=feeChoice();return !!f&&f.area==='InstaPay';}
 $('opts').addEventListener('change',()=>{$('e-fee').textContent='';$('ipBox').hidden=!isInsta();if(isInsta())$('ipFrom').focus();});
 $('ipFrom').addEventListener('input',()=>{$('e-ipFrom').textContent='';$('ipFrom').removeAttribute('aria-invalid');});
+$('ipUser').addEventListener('input',()=>{$('e-ipUser').textContent='';$('ipUser').removeAttribute('aria-invalid');});
 function feeChoice(){const r=document.querySelector('input[name=fee]:checked');return r?FEE[+r.value]:null;}
 function feeText(){const f=feeChoice();return !f?'':(f.area==='InstaPay'?'InstaPay ('+f.tel+')':f.area+' — '+f.who);}
 function dobText(){const v=$('dob').value;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]:'';}
@@ -1593,7 +1597,10 @@ function validate(){
   if(!$('blood').value){showErr('blood','Please choose your blood group.');ok=false;}
   if(need('mobile','Please write your mobile number.')&&!/^\+?[0-9 ]{10,15}$/.test(val('mobile'))){showErr('mobile','Check the mobile number.');ok=false;}
   if(!feeChoice()){$('e-fee').textContent='ফি কার কাছে জমা দিয়েছেন, সেটা বাছাই করুন।';ok=false;}
-  else if(isInsta()&&!/^\+?[0-9 ]{10,15}$/.test(val('ipFrom'))){$('e-ipFrom').textContent=val('ipFrom')?'নম্বরটা ঠিক আছে কিনা দেখুন।':'যে নম্বর থেকে InstaPay পাঠিয়েছেন, সেটা লিখুন।';$('ipFrom').setAttribute('aria-invalid','true');ok=false;}
+  else if(isInsta()){
+    if(!/^\+?[0-9 ]{10,15}$/.test(val('ipFrom'))){$('e-ipFrom').textContent=val('ipFrom')?'নম্বরটা ঠিক আছে কিনা দেখুন।':'যে নম্বর থেকে InstaPay পাঠিয়েছেন, সেটা লিখুন।';$('ipFrom').setAttribute('aria-invalid','true');ok=false;}
+    if(!/^[A-Za-z0-9._@-]{3,60}$/.test(ipUserVal())){$('e-ipUser').textContent=ipUserVal()?'ইউজারনেমে শুধু ইংরেজি অক্ষর, সংখ্যা, . _ - @ থাকতে পারে।':'যে InstaPay অ্যাকাউন্ট থেকে পাঠিয়েছেন, তার ইউজারনেম লিখুন।';$('ipUser').setAttribute('aria-invalid','true');ok=false;}
+  }
   return ok;
 }
 function say(t,good){const m=$('msg');m.textContent=t;m.className='msg on '+(good?'ok':'bad');}
@@ -1605,7 +1612,7 @@ $('f').addEventListener('submit',e=>{
   const c=sideCanvas(drawFront),b=sideCanvas(drawBack);
   pending={front:c.toDataURL('image/png'),back:b.toDataURL('image/png')};
   $('pvF').src=pending.front;$('pvB').src=pending.back;
-  $('pvFee').textContent='ফি (২৫০ পাউন্ড) জমা: '+feeText()+(isInsta()?' — পাঠানো নম্বর: '+val('ipFrom'):'');
+  $('pvFee').textContent='ফি (২৫০ পাউন্ড) জমা: '+feeText()+(isInsta()?' — পাঠানো নম্বর: '+val('ipFrom')+', ইউজারনেম: '+ipUserVal():'');
   $('ov').classList.add('on');$('go').focus();
 });
 let pending=null,busy=false;
@@ -1617,7 +1624,7 @@ $('go').onclick=async()=>{
   if(busy||!pending)return;
   if(!/^https:\/\/script\.google\.com\//.test(SCRIPT_URL)){closeDlg();say('এখনো জমা নেওয়া শুরু হয়নি। শীঘ্রই চালু হবে।',false);return;}
   busy=true;const g=$('go');g.disabled=true;$('back').disabled=true;g.textContent='জমা হচ্ছে…';
-  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayFrom:isInsta()?val('ipFrom'):'',token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
+  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayFrom:isInsta()?val('ipFrom'):'',instapayUser:isInsta()?ipUserVal():'',token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
   try{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
     const j=await r.json();
