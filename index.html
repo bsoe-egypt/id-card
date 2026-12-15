@@ -145,8 +145,9 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
       <div class="opts" id="opts" role="radiogroup" aria-label="Fee paid to"></div>
       <div class="err" id="e-fee"></div>
       <div id="ipBox" hidden style="margin-top:12px">
-        <label for="ipPass">InstaPay: আপনার পাসপোর্ট নম্বর লিখুন <small>(যার কার্ড হবে তার। টাকা কে পাঠিয়েছে, অ্যাডমিন এটা দিয়ে মেলাবেন)</small></label>
-        <input id="ipPass" name="ipPass" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="EM0354520"><div class="err" id="e-ipPass"></div>
+        <label for="ipRef">InstaPay: টাকা পাঠানোর রেফারেন্স নম্বরের শেষ ৪টা সংখ্যা <small>(পেমেন্ট সফল হওয়ার পর InstaPay-তে যে Reference/Transaction নম্বর আসে, তার শেষ ৪ সংখ্যা। সাবধানে দেখে লিখুন)</small></label>
+        <input id="ipRef" name="ipRef" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234"><div class="err" id="e-ipRef"></div>
+      </div>
       </div>
     </div>
 
@@ -1468,10 +1469,8 @@ $('opts').innerHTML=FEE.map((f,i)=>'<label class="opt"><input type="radio" name=
 [...$('opts').children].forEach((el,i)=>{const f=FEE[i];el.querySelector('b').textContent=f.area;const sp=el.querySelectorAll('span');sp[0].textContent=f.who;
   const a=document.createElement('a');a.href='tel:'+f.tel.replace(/\s/g,'');a.textContent=(i===4?'InstaPay নম্বর: ':'যোগাযোগ: ')+f.tel;sp[1].appendChild(a);});
 function isInsta(){const f=feeChoice();return !!f&&f.area==='InstaPay';}
-let ipTouched=false;
-$('opts').addEventListener('change',()=>{$('e-fee').textContent='';$('ipBox').hidden=!isInsta();if(isInsta()){if(!$('ipPass').value)$('ipPass').value=val('passport').toUpperCase();$('ipPass').focus();}});
-$('passport').addEventListener('input',()=>{if(!ipTouched)$('ipPass').value=val('passport').toUpperCase();});
-$('ipPass').addEventListener('input',()=>{ipTouched=true;const e=$('ipPass');e.value=fixPassport(e.value);$('e-ipPass').textContent='';e.removeAttribute('aria-invalid');});
+$('opts').addEventListener('change',()=>{$('e-fee').textContent='';$('ipBox').hidden=!isInsta();if(isInsta())$('ipRef').focus();});
+$('ipRef').addEventListener('input',()=>{const e=$('ipRef');e.value=e.value.replace(/[^0-9]/g,'').slice(0,4);$('e-ipRef').textContent='';e.removeAttribute('aria-invalid');});
 function feeChoice(){const r=document.querySelector('input[name=fee]:checked');return r?FEE[+r.value]:null;}
 function feeText(){const f=feeChoice();return !f?'':(f.area==='InstaPay'?'InstaPay ('+f.tel+')':f.area+' — '+f.who);}
 function dobText(){const v=$('dob').value;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]:'';}
@@ -1624,7 +1623,7 @@ function validate(){
   if(!$('blood').value){showErr('blood','Please choose your blood group.');ok=false;}
   if(need('mobile','Please write your mobile number.')&&!/^\+?[0-9 ]{10,15}$/.test(val('mobile'))){showErr('mobile','Check the mobile number.');ok=false;}
   if(!feeChoice()){$('e-fee').textContent='ফি কার কাছে জমা দিয়েছেন, সেটা বাছাই করুন।';ok=false;}
-  else if(isInsta()&&!/^[A-Z]{1,2}[0-9]{6,8}$/.test(val('ipPass').toUpperCase())){$('e-ipPass').textContent=val('ipPass')?'পাসপোর্ট নম্বর মিলছে না। শুরুতে ১-২টা ইংরেজি অক্ষর, তারপর সংখ্যা।':'InstaPay: আপনার পাসপোর্ট নম্বরটা লিখুন।';$('ipPass').setAttribute('aria-invalid','true');ok=false;}
+  else if(isInsta()&&!/^[0-9]{4}$/.test(val('ipRef'))){$('e-ipRef').textContent=val('ipRef')?'ঠিক ৪টা সংখ্যা লিখুন।':'InstaPay-র রেফারেন্স নম্বরের শেষ ৪টা সংখ্যা লিখুন।';$('ipRef').setAttribute('aria-invalid','true');ok=false;}
   return ok;
 }
 function say(t,good){const m=$('msg');m.textContent=t;m.className='msg on '+(good?'ok':'bad');}
@@ -1636,7 +1635,7 @@ $('f').addEventListener('submit',e=>{
   const c=sideCanvas(drawFront),b=sideCanvas(drawBack);
   pending={front:c.toDataURL('image/png'),back:b.toDataURL('image/png')};
   $('pvF').src=sideCanvas(drawFront,true).toDataURL('image/png');$('pvB').src=sideCanvas(drawBack,true).toDataURL('image/png');
-  $('pvFee').textContent='ফি (২৫০ পাউন্ড) জমা: '+feeText()+(isInsta()?' — InstaPay-তে পাসপোর্ট নম্বর: '+val('ipPass').toUpperCase():'');
+  $('pvFee').textContent='ফি (২৫০ পাউন্ড) জমা: '+feeText()+(isInsta()?' — InstaPay রেফারেন্সের শেষ ৪ সংখ্যা: '+val('ipRef'):'');
   $('ov').classList.add('on');$('go').focus();
 });
 let pending=null,busy=false;
@@ -1648,7 +1647,7 @@ $('go').onclick=async()=>{
   if(busy||!pending)return;
   if(!/^https:\/\/script\.google\.com\//.test(SCRIPT_URL)){closeDlg();say('এখনো জমা নেওয়া শুরু হয়নি। শীঘ্রই চালু হবে।',false);return;}
   busy=true;const g=$('go');g.disabled=true;$('back').disabled=true;g.textContent='জমা হচ্ছে…';
-  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayPass:isInsta()?val('ipPass').toUpperCase():'',design:DESIGN,token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
+  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayRef:isInsta()?val('ipRef'):'',design:DESIGN,token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
   try{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
     const j=await r.json();
