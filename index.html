@@ -147,6 +147,9 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
       <div id="ipBox" hidden style="margin-top:12px">
         <label for="ipRef">InstaPay: টাকা পাঠানোর রেফারেন্স নম্বরের শেষ ৪টা সংখ্যা <small>(পেমেন্ট সফল হওয়ার পর InstaPay-তে যে Reference/Transaction নম্বর আসে, তার শেষ ৪ সংখ্যা। সাবধানে দেখে লিখুন)</small></label>
         <input id="ipRef" name="ipRef" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234"><div class="err" id="e-ipRef"></div>
+        <label for="ipShot" style="margin-top:12px">InstaPay: পেমেন্টের স্ক্রিনশট <small>(লেনদেন নম্বর ও পরিমাণ স্পষ্ট দেখা যায় এমন ছবি)</small></label>
+        <input id="ipShot" name="ipShot" type="file" accept="image/*">
+        <div id="ipShotInfo" style="font-size:13px;margin-top:4px"></div><div class="err" id="e-ipShot"></div>
       </div>
       </div>
     </div>
@@ -1470,6 +1473,9 @@ $('opts').innerHTML=FEE.map((f,i)=>'<label class="opt"><input type="radio" name=
   const a=document.createElement('a');a.href='tel:'+f.tel.replace(/\s/g,'');a.textContent=(i===4?'InstaPay নম্বর: ':'যোগাযোগ: ')+f.tel;sp[1].appendChild(a);});
 function isInsta(){const f=feeChoice();return !!f&&f.area==='InstaPay';}
 $('opts').addEventListener('change',()=>{$('e-fee').textContent='';$('ipBox').hidden=!isInsta();if(isInsta())$('ipRef').focus();});
+let ipShotData='';
+function shrinkShot(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.8));};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('x'));};im.src=u;});}
+$('ipShot').addEventListener('change',async()=>{const f=$('ipShot').files[0];ipShotData='';$('e-ipShot').textContent='';$('ipShotInfo').textContent='';if(!f)return;if(!/^image\//.test(f.type)){$('e-ipShot').textContent='শুধু ছবি (স্ক্রিনশট) দিন।';$('ipShot').value='';return;}try{ipShotData=await shrinkShot(f);$('ipShotInfo').textContent='✓ ছবি নেওয়া হয়েছে: '+f.name;}catch(_){$('e-ipShot').textContent='ছবিটি পড়া যায়নি। অন্য একটি ছবি দিন।';$('ipShot').value='';}});
 $('ipRef').addEventListener('input',()=>{const e=$('ipRef');e.value=e.value.replace(/[^0-9]/g,'').slice(0,4);$('e-ipRef').textContent='';e.removeAttribute('aria-invalid');});
 function feeChoice(){const r=document.querySelector('input[name=fee]:checked');return r?FEE[+r.value]:null;}
 function feeText(){const f=feeChoice();return !f?'':(f.area==='InstaPay'?'InstaPay ('+f.tel+')':f.area+' — '+f.who);}
@@ -1624,6 +1630,7 @@ function validate(){
   if(need('mobile','Please write your mobile number.')&&!/^\+?[0-9 ]{10,15}$/.test(val('mobile'))){showErr('mobile','Check the mobile number.');ok=false;}
   if(!feeChoice()){$('e-fee').textContent='ফি কার কাছে জমা দিয়েছেন, সেটা বাছাই করুন।';ok=false;}
   else if(isInsta()&&!/^[0-9]{4}$/.test(val('ipRef'))){$('e-ipRef').textContent=val('ipRef')?'ঠিক ৪টা সংখ্যা লিখুন।':'InstaPay-র রেফারেন্স নম্বরের শেষ ৪টা সংখ্যা লিখুন।';$('ipRef').setAttribute('aria-invalid','true');ok=false;}
+  if(isInsta()&&!ipShotData){$('e-ipShot').textContent='InstaPay-তে পেমেন্টের স্ক্রিনশট দিন।';ok=false;}
   return ok;
 }
 function say(t,good){const m=$('msg');m.textContent=t;m.className='msg on '+(good?'ok':'bad');}
@@ -1647,7 +1654,7 @@ $('go').onclick=async()=>{
   if(busy||!pending)return;
   if(!/^https:\/\/script\.google\.com\//.test(SCRIPT_URL)){closeDlg();say('এখনো জমা নেওয়া শুরু হয়নি। শীঘ্রই চালু হবে।',false);return;}
   busy=true;const g=$('go');g.disabled=true;$('back').disabled=true;g.textContent='জমা হচ্ছে…';
-  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayRef:isInsta()?val('ipRef'):'',design:DESIGN,token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
+  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),designation:DESIG.en,fee:feeText(),instapayRef:isInsta()?val('ipRef'):'',paymentShot:isInsta()?ipShotData:'',design:DESIGN,token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
   try{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
     const j=await r.json();
