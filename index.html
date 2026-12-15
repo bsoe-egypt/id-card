@@ -144,6 +144,12 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
       <p class="total">কার্ড ফি ১০০ + সদস্য ফি ১৫০ = <b>মোট ২৫০ পাউন্ড</b>। কার কাছে জমা দিয়েছেন?</p>
       <div class="opts" id="opts" role="radiogroup" aria-label="Fee paid to"></div>
       <div class="err" id="e-fee"></div>
+      <div id="otherBox" hidden style="margin-top:12px">
+        <label for="oName">যাঁকে টাকা দিয়েছেন তাঁর নাম <small>(দায়িত্বশীল)</small></label>
+        <input id="oName" name="oName" maxlength="60" autocomplete="off" placeholder="যেমন: আব্দুল্লাহ আল মামুন"><div class="err" id="e-oName"></div>
+        <label for="oTel" style="margin-top:12px">তাঁর ফোন নম্বর</label>
+        <input id="oTel" name="oTel" type="tel" inputmode="tel" maxlength="18" autocomplete="off" placeholder="যেমন: +201012345678"><div class="err" id="e-oTel"></div>
+      </div>
       <div id="ipBox" hidden style="margin-top:12px">
         <label for="ipRef">InstaPay: টাকা পাঠানোর রেফারেন্স নম্বরের শেষ ৪টা সংখ্যা <small>(পেমেন্ট সফল হওয়ার পর InstaPay-তে যে Reference/Transaction নম্বর আসে, তার শেষ ৪ সংখ্যা। সাবধানে দেখে লিখুন)</small></label>
         <input id="ipRef" name="ipRef" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234"><div class="err" id="e-ipRef"></div>
@@ -1460,7 +1466,8 @@ const FEE=[
   {area:'দাররাসা, সায়্যিদা আয়েশা',who:'আবু সুফিয়ান',tel:'+8801860314836'},
   {area:'আশের, যাহরা',who:'আব্দুর রহমান',tel:'+201557303857'},
   {area:'আব্দু বাসা, ময়দানুল গায়শ, বাবুশ শারিয়াহ',who:'মাহমুদুন নবী',tel:'+8801876648255'},
-  {area:'InstaPay',who:'সরাসরি InstaPay-তে পাঠিয়েছি',tel:'01214501555'}
+  {area:'InstaPay',who:'সরাসরি InstaPay-তে পাঠিয়েছি',tel:'01214501555'},
+  {area:'অন্য কোনো দায়িত্বশীল',who:'তালিকায় নেই এমন কাউকে দিয়েছি',tel:'',other:true}
 ];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const QRBOX={x:435,y:162,s:180};
@@ -1470,15 +1477,19 @@ const $=id=>document.getElementById(id);
 const F=['name','university','faculty','klass','dob','passport','blood','mobile'];
 $('opts').innerHTML=FEE.map((f,i)=>'<label class="opt"><input type="radio" name="fee" value="'+i+'"><b></b><span></span><span></span></label>').join('');
 [...$('opts').children].forEach((el,i)=>{const f=FEE[i];el.querySelector('b').textContent=f.area;const sp=el.querySelectorAll('span');sp[0].textContent=f.who;
-  const a=document.createElement('a');a.href='tel:'+f.tel.replace(/\s/g,'');a.textContent=(i===4?'InstaPay নম্বর: ':'যোগাযোগ: ')+f.tel;sp[1].appendChild(a);});
+  if(f.other){sp[1].textContent='নিচে তাঁর নাম ও ফোন নম্বর লিখুন';return;}const a=document.createElement('a');a.href='tel:'+f.tel.replace(/\s/g,'');a.textContent=(f.area==='InstaPay'?'InstaPay নম্বর: ':'যোগাযোগ: ')+f.tel;sp[1].appendChild(a);});
 function isInsta(){const f=feeChoice();return !!f&&f.area==='InstaPay';}
-$('opts').addEventListener('change',()=>{$('e-fee').textContent='';$('ipBox').hidden=!isInsta();if(isInsta())$('ipRef').focus();});
+$('opts').addEventListener('change',()=>{$('e-fee').textContent='';$('ipBox').hidden=!isInsta();$('otherBox').hidden=!isOther();if(isInsta())$('ipRef').focus();else if(isOther())$('oName').focus();});
+$('oName').addEventListener('input',()=>{$('e-oName').textContent='';$('oName').removeAttribute('aria-invalid');});
+$('oTel').addEventListener('input',()=>{const e=$('oTel');e.value=oTelFix(e.value);$('e-oTel').textContent='';e.removeAttribute('aria-invalid');});
 let ipShotData='';
 function shrinkShot(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.8));};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('x'));};im.src=u;});}
 $('ipShot').addEventListener('change',async()=>{const f=$('ipShot').files[0];ipShotData='';$('e-ipShot').textContent='';$('ipShotInfo').textContent='';if(!f)return;if(!/^image\//.test(f.type)){$('e-ipShot').textContent='শুধু ছবি (স্ক্রিনশট) দিন।';$('ipShot').value='';return;}try{ipShotData=await shrinkShot(f);$('ipShotInfo').textContent='✓ ছবি নেওয়া হয়েছে: '+f.name;}catch(_){$('e-ipShot').textContent='ছবিটি পড়া যায়নি। অন্য একটি ছবি দিন।';$('ipShot').value='';}});
 $('ipRef').addEventListener('input',()=>{const e=$('ipRef');e.value=e.value.replace(/[^0-9]/g,'').slice(0,4);$('e-ipRef').textContent='';e.removeAttribute('aria-invalid');});
 function feeChoice(){const r=document.querySelector('input[name=fee]:checked');return r?FEE[+r.value]:null;}
-function feeText(){const f=feeChoice();return !f?'':(f.area==='InstaPay'?'InstaPay ('+f.tel+')':f.area+' — '+f.who);}
+function isOther(){const f=feeChoice();return !!f&&!!f.other;}
+function oTelFix(v){return v.replace(/[^0-9+ ]/g,'').slice(0,18);}
+function feeText(){const f=feeChoice();if(!f)return '';if(f.other)return f.area+' — '+val('oName')+' ('+val('oTel')+')';return f.area==='InstaPay'?'InstaPay ('+f.tel+')':f.area+' — '+f.who;}
 function dobText(){const v=$('dob').value;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]:'';}
 (()=>{const d=new Date();const z=n=>String(n).padStart(2,'0');$('dob').max=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());})(); /* no minimum age: any date up to today */
 let side='front', imgS=null, imgF=null, imgB=null, photo=null, zoom=1, off={x:0,y:0};
@@ -1629,6 +1640,8 @@ function validate(){
   if(!$('blood').value){showErr('blood','Please choose your blood group.');ok=false;}
   if(need('mobile','Please write your mobile number.')&&!/^\+?[0-9 ]{10,15}$/.test(val('mobile'))){showErr('mobile','Check the mobile number.');ok=false;}
   if(!feeChoice()){$('e-fee').textContent='ফি কার কাছে জমা দিয়েছেন, সেটা বাছাই করুন।';ok=false;}
+  else if(isOther()&&val('oName').length<2){$('e-oName').textContent='যাঁকে টাকা দিয়েছেন তাঁর নাম লিখুন।';$('oName').setAttribute('aria-invalid','true');ok=false;}
+  else if(isOther()&&!/^\+?[0-9 ]{8,15}$/.test(val('oTel'))){$('e-oTel').textContent='তাঁর ফোন নম্বর সঠিকভাবে লিখুন (শুধু সংখ্যা)।';$('oTel').setAttribute('aria-invalid','true');ok=false;}
   else if(isInsta()&&!/^[0-9]{4}$/.test(val('ipRef'))){$('e-ipRef').textContent=val('ipRef')?'ঠিক ৪টা সংখ্যা লিখুন।':'InstaPay-র রেফারেন্স নম্বরের শেষ ৪টা সংখ্যা লিখুন।';$('ipRef').setAttribute('aria-invalid','true');ok=false;}
   if(isInsta()&&!ipShotData){$('e-ipShot').textContent='InstaPay-তে পেমেন্টের স্ক্রিনশট দিন।';ok=false;}
   return ok;
