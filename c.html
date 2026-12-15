@@ -62,7 +62,7 @@ dd a{color:var(--teal)}
 {
 const SCRIPT_URL="https://script.google.com/macros/s/AKfycbyk1BhB8Od65dvrM8gKx7li6H7hwTa1JYmVMNhVZfG607tvSsyVHvXt-5sepNSivO0HNQ/exec";
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const LABELS=['University','Faculty/Inst','Class','Date of Birth','Passport No.','Blood','Mobile No'];
+const LABELS=['University','Faculty/Institute','Class','Date of Birth','Passport No.','Blood Group','Mobile No.'];
 const $=id=>document.getElementById(id);
 function view(which){$('info').hidden=which!=='info';$('empty').hidden=which!=='empty';$('loading').hidden=which!=='loading';}
 function empty(msg){$('empty').textContent=msg;view('empty');}
