@@ -64,6 +64,7 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .msg{margin-top:14px;font-size:15px;padding:10px 12px;border-radius:10px;display:none}
 .msg.on{display:block}
+.qrb{margin-top:12px;text-align:center;display:none}.qrb.on{display:block}.qrb canvas{width:220px;max-width:70%;height:auto;border:1px solid #ccc;border-radius:8px}.qrb p{font-size:15px;margin:8px 0}.qrb button{font:inherit;font-weight:700;padding:9px 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
 .msg.ok{background:light-dark(#e3f3ef,#123b34)}
 .msg.bad{background:light-dark(#fde8e6,#3d1a18)}
 .adm{max-width:720px;margin:0 auto 40px;padding:0 max(5vw,16px)}
@@ -164,6 +165,7 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
       <button class="btn primary" type="submit">Submit</button>
     </div>
     <div class="msg" id="msg" role="status"></div>
+    <div class="qrb" id="qrbox"></div>
   </form>
 </main>
 
@@ -1646,6 +1648,34 @@ function validate(){
   if(isInsta()&&!ipShotData){$('e-ipShot').textContent='InstaPay-তে পেমেন্টের স্ক্রিনশট দিন।';ok=false;}
   return ok;
 }
+function bsoeCodeCanvas(pp){
+  var q=new QRLib.QRCode(-1,QRLib.ECL.M);q.addData(unescape(encodeURIComponent('BSOE:'+pp)));q.make();
+  var n=q.getModuleCount(),mod=8,quiet=4,size=(n+quiet*2)*mod,cap=84;
+  var c=document.createElement('canvas');c.width=size;c.height=size+cap;
+  var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
+  for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+quiet)*mod,(r+quiet)*mod,mod,mod);
+  x.fillStyle='#0b3d3a';x.textAlign='center';
+  x.font='700 28px Arial, sans-serif';x.fillText(pp,c.width/2,size+28);
+  x.font='600 18px Arial, sans-serif';x.fillText('BSOE EGYPT',c.width/2,size+58);
+  return c;
+}
+function bsoeDownloadCode(pp){
+  var c=bsoeCodeCanvas(pp),a=document.createElement('a');
+  a.href=c.toDataURL('image/png');a.download='BSOE-code-'+pp+'.png';document.body.appendChild(a);a.click();a.remove();
+}
+
+function bsoeShowCode(pp,box){
+  if(!box)return;
+  try{
+    box.textContent='';
+    var c=bsoeCodeCanvas(pp);
+    var p=document.createElement('p');p.textContent='আপনার কোডটি সংরক্ষণ করুন। ফাইল জমা দেওয়ার সময় এটি দেখালেই আপনার সব তথ্য দ্রুত মিলিয়ে নেওয়া যাবে।';
+    var b=document.createElement('button');b.type='button';b.textContent='কোডটি ডাউনলোড করুন';
+    b.addEventListener('click',function(){bsoeDownloadCode(pp);});
+    box.appendChild(c);box.appendChild(p);box.appendChild(b);
+    box.className='qrb on';
+  }catch(e){box.className='qrb';}
+}
 function say(t,good){const m=$('msg');m.textContent=t;m.className='msg on '+(good?'ok':'bad');}
 
 $('f').addEventListener('submit',e=>{
@@ -1672,6 +1702,7 @@ $('go').onclick=async()=>{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
     const j=await r.json();
     closeDlg();
+    if(j.ok)bsoeShowCode(body.passport.toUpperCase().replace(/[^A-Z0-9]/g,''),$('qrbox'));
     if(j.ok)say(j.updated?'আপনার কার্ড আপডেট হয়েছে ✓ আগের তথ্যের বদলে নতুনটা জমা হয়েছে।':'আপনার কার্ড জমা হয়েছে ✓ ধন্যবাদ! ২৪ ঘণ্টার মধ্যে কিছু ভুল চোখে পড়লে একই পাসপোর্ট নম্বর দিয়ে আবার জমা দিন।',true);
     else if(j.locked)say('আপনার কার্ড ইতিমধ্যে অনুমোদিত হয়ে গেছে, তাই এখন আর বদলানো যাবে না। সংশোধনের জন্য BSOE-এর সাথে যোগাযোগ করুন: +20 115 866 7261',false);
     else say('জমা হয়নি: '+(j.error||'আবার চেষ্টা করুন।'),false);
