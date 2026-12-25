@@ -1469,7 +1469,7 @@ const INST_RE={
       /markaz.{0,14}(?:zay?[ei]?d|jay?[ei]?d|zaid|jaid)/,
       /(?:شيخ|الشيخ)\s*(?:زايد|زيد|زائد)/, /مركز.{0,20}(?:زايد|زيد)/,
       /(?:শেখ|শায়খ|শাইখ|শেইখ|শাখ)\s*(?:জায়েদ|যায়েদ|জায়িদ|যায়িদ|জাইদ|যাইদ|জায়দ|যায়দ)/, /মারকা[যজ]?.{0,12}(?:জায়েদ|যায়েদ|জায়দ|যায়দ)/],
-  dk:[/(?:dir|der|dar|dr)[a-z]{0,3}s[a-z]{0,3}\s*(?:al\s*)?kh[a-z]{1,5}\b/, /special\s*stud/, /private\s*stud/,
+  dk:[/(?:dir|der|dar|dr)[a-z]{0,3}s[a-z]{0,3}\s*(?:al\s*)?(?:kh[a-z]{1,5}|k[ao]s+[ao]?h?)\b/, /special\s*stud/, /private\s*stud/,
       /دراس[اي]?[تهه]?\s*خاص/, /دراسه خاصه/, /خاصه/,
       /(?:দিরাসা|দিরাসাহ|দেরাসা|দারাসা|দিরাসাত|দিরাছা)\s*(?:খাস|খাছ)/, /খাসসা|খাছছা|খাস্সা/],
   mh:[/\bma+h+[ae]*d+(?:[uo]l)?\b/, /معهد|معاهد/, /মা\s?হাদ|মাহাদ|মা'হাদ|মাআহাদ|মাহহাদ/]
@@ -1818,6 +1818,12 @@ $('admCheck').onclick=async()=>{
     ['sz','dk','mh'].forEach(g=>{t+='\n== '+names[g]+': '+grp[g].length+' জন ==\n'+grp[g].map(x=>'  '+x.name+'  ←  ['+x.university+' | '+x.faculty+' | '+x.klass+']').join('\n')+'\n';});
     const odd=grp[''].filter(x=>!/univers|جامع|azhar|cairo|ain\s*shams|alex|helwan|mansoura|tanta|zagazig|assiut|menofia|suez|beni|banha|fayoum|south valley|minia|kafr/i.test(x.university));
     t+='\n== সাধারণ: '+grp[''].length+' জন। এর মধ্যে যাদের "University" ঘরের লেখা সন্দেহজনক ('+odd.length+') ==\n'+odd.map(x=>'  '+x.name+'  ←  ['+x.university+' | '+x.faculty+' | '+x.klass+']').join('\n')+'\n';
+    const KW=/arab|lang|markaz|mark[ao]z|cent[er]|zay|zaid|jay|jaid|inst|ma.?h|dirasa|derasa|khas|kass|special|معهد|مركز|لغ|عرب|خاص|زايد|মাহাদ|মারকা|খাস|জায়েদ|যায়েদ/i;
+    const kwOdd=grp[''].filter(x=>KW.test(x.university+' '+x.faculty+' '+x.klass));
+    t+='\n== সাধারণ দলে থেকেও যাদের লেখায় ইনস্টিটিউট/সেন্টার/ল্যাঙ্গুয়েজ জাতীয় শব্দ আছে ('+kwOdd.length+'), ভুল দলে পড়েছে কি না দেখুন ==\n'+kwOdd.map(x=>'  '+x.name+'  ←  ['+x.university+' | '+x.faculty+' | '+x.klass+']').join('\n')+'\n';
+    const LG=/lang|لغ|ল্যাঙ্গুয়েজ/i;
+    const mhLang=grp.mh.filter(x=>LG.test(x.faculty+' '+x.klass));
+    t+='\n== মা’হাদ দলে থেকেও যাদের লেখায় "language" আছে ('+mhLang.length+') ==\n'+mhLang.map(x=>'  '+x.name+'  ←  ['+x.university+' | '+x.faculty+' | '+x.klass+']').join('\n')+'\n';
     log(t);
   }catch(_){log('ইন্টারনেট বা স্ক্রিপ্টের সমস্যা। আবার চেষ্টা করুন।');}
 };
