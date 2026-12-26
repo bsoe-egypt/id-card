@@ -105,7 +105,7 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
   <form id="f" novalidate>
     <fieldset>
       <div><label for="who">আপনি কে? <small>(তালিকা থেকে আপনার নাম বাছুন, কার্ড নম্বর ও পদবি নিজে থেকে বসবে)</small></label>
-        <select id="who" required><option value="">Select</option><option value="L01">L01 · Mahbubul Alam — President</option><option value="L02">L02 · Symum Al-Mahdi — Vice President</option><option value="L03">L03 · Anas Bin Mamun — General Secretary</option><option value="L04">L04 · Mahmudun Nobi — Finance Secretary</option><option value="L05">L05 · Minan Islam — Asst Finance Secretary</option><option value="L06">L06 · S.M. Nizamul Islam — Office & Media Secretary</option><option value="L07">L07 · Mashhud Ahmad Shuhag — Asst Office & Media Secretary</option><option value="L08">L08 · Muhammad Mirajur Rahman — Education & Literature Secretary</option><option value="L09">L09 · Abu Sufian — Asst Education & Literature Secretary</option><option value="L10">L10 · Iaqub Bin Ishaq — Cultural Secretary</option><option value="L11">L11 · S. M. Ridwan — Cultural Secretary</option><option value="L12">L12 · Mohammad Sayeed Ahmad Attari — Cultural Secretary</option><option value="L13">L13 · Md. Tawhidul Islam — Student Welfare Secretary</option><option value="L14">L14 · Injamul Haque Rafi — Student Welfare Secretary</option><option value="L15">L15 · Abdur Rahman Rohul — Student Welfare Secretary</option></select><div class="err" id="e-who"></div></div>
+        <select id="who" required><option value="">Select</option><option value="ADV">Advisor · উপদেষ্টা (৬ জন; যিনি আগে পূরণ করবেন তিনি আগের নম্বর পাবেন)</option><option value="L01">L01 · Mahbubul Alam — President</option><option value="L02">L02 · Symum Al-Mahdi — Vice President</option><option value="L03">L03 · Anas Bin Mamun — General Secretary</option><option value="L04">L04 · Mahmudun Nobi — Finance Secretary</option><option value="L05">L05 · Minan Islam — Asst Finance Secretary</option><option value="L06">L06 · S.M. Nizamul Islam — Office & Media Secretary</option><option value="L07">L07 · Mashhud Ahmad Shuhag — Asst Office & Media Secretary</option><option value="L08">L08 · Muhammad Mirajur Rahman — Education & Literature Secretary</option><option value="L09">L09 · Abu Sufian — Asst Education & Literature Secretary</option><option value="L10">L10 · Iaqub Bin Ishaq — Cultural Secretary</option><option value="L11">L11 · S. M. Ridwan — Cultural Secretary</option><option value="L12">L12 · Mohammad Sayeed Ahmad Attari — Cultural Secretary</option><option value="L13">L13 · Md. Tawhidul Islam — Student Welfare Secretary</option><option value="L14">L14 · Injamul Haque Rafi — Student Welfare Secretary</option><option value="L15">L15 · Abdur Rahman Rohul — Student Welfare Secretary</option></select><div class="err" id="e-who"></div></div>
       <div class="photo">
         <label class="pick">Upload photo<input type="file" id="photo" accept="image/*"></label>
         <div>
@@ -1509,8 +1509,10 @@ function instRows(univ,fac,level){
 
 const DESIG={en:"",ar:""};
 const isPres=()=>$("isPres").checked;
-const LEADERS={"L01": {"en": "President", "ar": "الرئيس"}, "L02": {"en": "Vice President", "ar": "نائب الرئيس"}, "L03": {"en": "General Secretary", "ar": "الأمين العام"}, "L04": {"en": "Finance Secretary", "ar": "أمين المال"}, "L05": {"en": "Asst Finance Secretary", "ar": "مساعد أمين المال"}, "L06": {"en": "Office & Media Secretary", "ar": "أمين المكتب والإعلام"}, "L07": {"en": "Asst Office & Media Secretary", "ar": "مساعد أمين المكتب والإعلام"}, "L08": {"en": "Education & Literature Secretary", "ar": "أمين التعليم والأدب"}, "L09": {"en": "Asst Education & Literature Secretary", "ar": "مساعد أمين التعليم والأدب"}, "L10": {"en": "Cultural Secretary", "ar": "أمين الثقافة"}, "L11": {"en": "Cultural Secretary", "ar": "أمين الثقافة"}, "L12": {"en": "Cultural Secretary", "ar": "أمين الثقافة"}, "L13": {"en": "Student Welfare Secretary", "ar": "أمين رعاية الطلاب"}, "L14": {"en": "Student Welfare Secretary", "ar": "أمين رعاية الطلاب"}, "L15": {"en": "Student Welfare Secretary", "ar": "أمين رعاية الطلاب"}};
-const leaderNo=()=>{const v=$('who').value;return v?'27-'+v:'';};
+const LEADERS={"ADV":{"en":"Advisor","ar":"مستشار"},"L01": {"en": "President", "ar": "الرئيس"}, "L02": {"en": "Vice President", "ar": "نائب الرئيس"}, "L03": {"en": "General Secretary", "ar": "الأمين العام"}, "L04": {"en": "Finance Secretary", "ar": "أمين المال"}, "L05": {"en": "Asst Finance Secretary", "ar": "مساعد أمين المال"}, "L06": {"en": "Office & Media Secretary", "ar": "أمين المكتب والإعلام"}, "L07": {"en": "Asst Office & Media Secretary", "ar": "مساعد أمين المكتب والإعلام"}, "L08": {"en": "Education & Literature Secretary", "ar": "أمين التعليم والأدب"}, "L09": {"en": "Asst Education & Literature Secretary", "ar": "مساعد أمين التعليم والأدب"}, "L10": {"en": "Cultural Secretary", "ar": "أمين الثقافة"}, "L11": {"en": "Cultural Secretary", "ar": "أمين الثقافة"}, "L12": {"en": "Cultural Secretary", "ar": "أمين الثقافة"}, "L13": {"en": "Student Welfare Secretary", "ar": "أمين رعاية الطلاب"}, "L14": {"en": "Student Welfare Secretary", "ar": "أمين رعاية الطلاب"}, "L15": {"en": "Student Welfare Secretary", "ar": "أمين رعاية الطلاب"}};
+let advCode='';
+const lcode=()=>$('who').value==='ADV'?advCode:$('who').value;
+const leaderNo=()=>{const v=$('who').value;if(!v)return '';return '27-'+(v==='ADV'?(advCode||'A0?'):v);};
 
 const PH={x:139,y:199,w:266,h:264,r:27};      /* photo slot on the front */
 const NAME={x:488,base:231,max:500};
@@ -1705,7 +1707,7 @@ $('sBack').onclick=()=>setSide('back');
 F.forEach(k=>$(k).addEventListener('input',()=>{clearErr(k);render();}));
 ['desEn','desAr'].forEach(k=>$(k).addEventListener('input',()=>{clearErr(k);render();}));
 $('isPres').addEventListener('change',render);
-$('who').addEventListener('change',()=>{const v=$('who').value,L=LEADERS[v];clearErr('who');if(L){$('desEn').value=L.en;$('desAr').value=L.ar;clearErr('desEn');clearErr('desAr');$('isPres').checked=(v==='L01');}render();});
+$('who').addEventListener('change',()=>{const v=$('who').value,L=LEADERS[v];clearErr('who');advCode='';if(L){$('desEn').value=L.en;$('desAr').value=L.ar;clearErr('desEn');clearErr('desAr');$('isPres').checked=(v==='L01');}render();});
 
 /* ---- guided University / Faculty / Level choices (the 3 text inputs still hold the real values) ---- */
 (function(){
@@ -1815,10 +1817,17 @@ function bsoeShowCode(pp,box){
 }
 function say(t,good){const m=$('msg');m.textContent=t;m.className='msg on '+(good?'ok':'bad');}
 
-$('f').addEventListener('submit',e=>{
+$('f').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!validate()){say('কিছু তথ্য বাকি বা ভুল আছে, লাল লেখাগুলো দেখুন।',false);const first=document.querySelector('[aria-invalid=true]');if(first)first.focus();return;}
   $('msg').className='msg';
+  if($('who').value==='ADV'){
+    say('উপদেষ্টা নম্বর নেওয়া হচ্ছে…',true);
+    try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'advno',passport:val('passport')})});const j=await r.json();
+      if(!j.ok){say(j.error||'নম্বর পাওয়া যায়নি।',false);return;}advCode=j.no;}
+    catch(_){say('ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',false);return;}
+    $('msg').className='msg';
+  }
   const c=sideCanvas(drawFront),b=sideCanvas(drawBack);
   pending={front:c.toDataURL('image/png'),back:b.toDataURL('image/png')};
   $('pvF').src=sideCanvas(drawFront,true).toDataURL('image/png');$('pvB').src=sideCanvas(drawBack,true).toDataURL('image/png');
@@ -1834,7 +1843,7 @@ $('go').onclick=async()=>{
   if(busy||!pending)return;
   if(!/^https:\/\/script\.google\.com\//.test(SCRIPT_URL)){closeDlg();say('এখনো জমা নেওয়া শুরু হয়নি। শীঘ্রই চালু হবে।',false);return;}
   busy=true;const g=$('go');g.disabled=true;$('back').disabled=true;g.textContent='জমা হচ্ছে…';
-  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),action:'leader',leaderNo:$('who').value,designation:val('desEn'),designationAr:val('desAr'),president:isPres(),design:DESIGN,token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
+  const body={name:val('name'),university:val('university'),faculty:val('faculty'),klass:val('klass'),dob:$('dob').value,passport:val('passport'),blood:$('blood').value,mobile:val('mobile'),action:'leader',leaderNo:lcode(),designation:val('desEn'),designationAr:val('desAr'),president:isPres(),design:DESIGN,token:TOKEN,photo:photoJpeg(),front:pending.front,back:pending.back};
   try{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
     const j=await r.json();
