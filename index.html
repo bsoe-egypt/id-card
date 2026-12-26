@@ -115,15 +115,17 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
       <div><label for="name">Full name <small>(পাসপোর্টের মতো, ইংরেজিতে)</small></label>
         <input id="name" name="name" autocomplete="name" maxlength="40" required><div class="err" id="e-name"></div></div>
 
-      <div><label for="university">University</label>
-        <input id="university" name="university" list="unis" maxlength="40" required><div class="err" id="e-university"></div>
-        <datalist id="unis"><option>Al-Azhar University</option><option>Cairo University</option><option>Ain Shams University</option><option>Alexandria University</option></datalist></div>
+      <div><label for="uniSel">University / Institute</label>
+        <select id="uniSel" required><option value="">Select</option><option>Al-Azhar University</option><option>Cairo University</option><option>Ain Shams University</option><option>Alexandria University</option><option value="@inst">Al-Azhar Institute</option><option value="@sz">Markaz Sheikh Zayed</option><option value="@dk">Dirasa Khassa</option><option value="@other">Other university (write)</option></select>
+        <input id="university" name="university" maxlength="40" placeholder="Write your university name" hidden><div class="err" id="e-university"></div></div>
 
-      <div><label for="faculty">Faculty / Institute</label>
-        <input id="faculty" name="faculty" maxlength="40" placeholder="e.g. Islamic Theology / Islamic Studies / Ma'had" required><div class="err" id="e-faculty"></div></div>
+      <div><label for="facSel" id="facLbl">Faculty / Course</label>
+        <select id="facSel" hidden></select>
+        <input id="faculty" name="faculty" maxlength="40" placeholder="e.g. Islamic Theology / Islamic Studies"><div class="err" id="e-faculty"></div></div>
 
-      <div><label for="klass">Class</label>
-        <input id="klass" name="klass" maxlength="40" placeholder="e.g. 2nd Year" required><div class="err" id="e-klass"></div></div>
+      <div><label for="klassSel">Program / Level</label>
+        <select id="klassSel"><option value="">Select</option></select>
+        <input id="klass" name="klass" maxlength="40" placeholder="Write your level" hidden><div class="err" id="e-klass"></div></div>
 
       <div class="row">
         <div><label for="dob">Date of birth <small>(জন্ম তারিখ)</small></label>
@@ -1651,6 +1653,36 @@ $('sFront').onclick=()=>setSide('front');
 $('sBack').onclick=()=>setSide('back');
 
 F.forEach(k=>$(k).addEventListener('input',()=>{clearErr(k);render();}));
+
+/* ---- guided University / Faculty / Level choices (the 3 text inputs still hold the real values) ---- */
+(function(){
+  const LANG=['Mubtadi Awwal','Mubtadi Thani','Mutawassit Awwal','Mutawassit Thani','Mutaqaddim Awwal','Mutaqaddim Thani'];
+  const UNI=['First Year','Second Year','Third Year','Fourth Year','Masters','MPhil','Doctorate'];
+  const STG={"I'dadi":["I'dadi Awwal","I'dadi Thani","I'dadi Thalith"],"Thanawi":['Thanawi Awwal','Thanawi Thani','Thanawi Thalith']};
+  const OTH='@other';
+  const uS=$('uniSel'),fS=$('facSel'),kS=$('klassSel'),u=$('university'),f=$('faculty'),k=$('klass');
+  function opts(sel,list,ph,other){sel.innerHTML='<option value="">'+ph+'</option>'+list.map(x=>'<option>'+x+'</option>').join('')+(other?'<option value="'+OTH+'">Other (write)</option>':'');sel.value='';}
+  function put(el,v){el.value=v;clearErr(el.id);}
+  function showLevel(list,other,ph){opts(kS,list,ph||'Select',other);kS.disabled=false;kS.hidden=false;k.hidden=true;put(k,'');}
+  function mode(){
+    const v=uS.value;
+    put(f,'');put(k,'');
+    if(!v){u.hidden=true;put(u,'');fS.hidden=true;f.hidden=false;f.placeholder='Select your university first';showLevel([],false);return;}
+    if(v==='@other'||v[0]!=='@'){            /* a university */
+      const o=v===OTH;u.hidden=!o;put(u,o?'':v);if(o)u.focus();
+      fS.hidden=true;f.hidden=false;f.placeholder='e.g. Islamic Theology / Islamic Studies';$('facLbl').textContent='Faculty / Course';
+      showLevel(UNI,true);return;
+    }
+    u.hidden=true;f.hidden=true;fS.hidden=false;
+    if(v==='@inst'){put(u,'Al-Azhar Institute');opts(fS,Object.keys(STG),'Select',false);showLevel([],false,'Choose I\'dadi or Thanawi first');kS.disabled=true;}
+    else{put(u,v==='@sz'?'Markaz Sheikh Zayed':'Dirasa Khassa');opts(fS,['Arabic Language Program','Language Program'],'Select',false);showLevel(LANG,false);}
+  }
+  uS.addEventListener('change',()=>{mode();render();});
+  fS.addEventListener('change',()=>{put(f,fS.value);if(uS.value==='@inst'){put(k,'');if(fS.value){showLevel(STG[fS.value],false);}else{showLevel([],false,'Choose I\'dadi or Thanawi first');kS.disabled=true;}}render();});
+  kS.addEventListener('change',()=>{if(kS.value===OTH){k.hidden=false;put(k,'');k.focus();}else{k.hidden=true;put(k,kS.value);}render();});
+  mode();
+})();
+
 $('blood').addEventListener('change',render);
 $('dob').addEventListener('change',()=>{clearErr('dob');render();});
 $('name').addEventListener('blur',()=>{$('name').value=$('name').value.replace(/\s+/g,' ').trim().toUpperCase();render();});
