@@ -1485,7 +1485,7 @@ function instGroup(univ,fac){
   if(hit(INST_RE.mh)||/\binstitut/.test(u)||/\bmahad\b/.test(u))return 'mh';
   return '';
 }
-const INST_TEXT={szName:'Sheikh Jayed Center',instName:'Al-Azhar Institute',lang:'Language Program'};
+const INST_TEXT={szName:'Sheikh Zayed Center',instName:'Al-Azhar Institute',lang:'Language Program'};
 function instRows(univ,fac,level){
   const g=instGroup(univ,fac);
   if(g==='sz')return [INST_TEXT.szName,INST_TEXT.lang,level];
@@ -1843,7 +1843,7 @@ $('admCheck').onclick=async()=>{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'list',key})});
     const l=await r.json();
     if(!l.ok){log('তালিকা পাওয়া যায়নি: '+(l.error||'')+' (Admin key ঠিক আছে কিনা দেখুন)');return;}
-    const names={sz:'Sheikh Jayed Center',dk:'দিরাসা খাসসা (Al-Azhar Institute + Language Program)',mh:'মা’হাদ (Al-Azhar Institute, দ্বিতীয় লাইন খালি)','':'সাধারণ (যা লিখেছে তা-ই)'};
+    const names={sz:'Sheikh Zayed Center',dk:'দিরাসা খাসসা (Al-Azhar Institute + Language Program)',mh:'মা’হাদ (Al-Azhar Institute, দ্বিতীয় লাইন খালি)','':'সাধারণ (যা লিখেছে তা-ই)'};
     const grp={sz:[],dk:[],mh:[],'':[]};
     l.rows.forEach(x=>grp[instGroup(x.university,x.faculty)].push(x));
     let t='মোট কার্ড: '+l.rows.length+'\n';
