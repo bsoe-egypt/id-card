@@ -119,7 +119,7 @@ input[type=range]{padding:0;min-height:30px;accent-color:var(--teal);border:0;ba
         <input id="name" name="name" autocomplete="name" maxlength="40" required><div class="err" id="e-name"></div></div>
 
       <div><label for="uniSel">University / Institute</label>
-        <select id="uniSel" required><option value="">Select</option><option>Al-Azhar University</option><option>Cairo University</option><option>Ain Shams University</option><option>Alexandria University</option><option value="@inst">Al-Azhar Institute</option><option value="@sz">Markaz Sheikh Zayed</option><option value="@dk">Dirasa Khassa</option><option value="@other">Other university (write)</option></select>
+        <select id="uniSel" required><option value="">Select</option><option>Al-Azhar University</option><option>Cairo University</option><option>Ain Shams University</option><option>Alexandria University</option><option value="@inst">Al-Azhar Institute</option><option value="@sz">Markaz Sheikh Zayed</option><option value="@dk">Dirasa Khassa</option><option value="@alumni">Alumni / Graduate (not a student now)</option><option value="@other">Other university (write)</option></select>
         <input id="university" name="university" maxlength="40" placeholder="Write your university name" hidden><div class="err" id="e-university"></div></div>
 
       <div><label for="facSel" id="facLbl">Faculty / Course</label>
@@ -1723,6 +1723,7 @@ $('who').addEventListener('change',()=>{const v=$('who').value,L=LEADERS[v];clea
     const v=uS.value;
     put(f,'');put(k,'');
     if(!v){u.hidden=true;put(u,'');fS.hidden=true;f.hidden=false;f.placeholder='Select your university first';showLevel([],false);return;}
+    if(v==='@alumni'){u.hidden=true;put(u,'Alumni');fS.hidden=true;f.hidden=false;f.placeholder='e.g. Al-Azhar University, Law';$('facLbl').textContent='Faculty / Graduated from';showLevel(['Graduate'].concat(UNI.slice(4)),true);return;}
     if(v==='@other'||v[0]!=='@'){            /* a university */
       const o=v===OTH;u.hidden=!o;put(u,o?'':v);if(o)u.focus();
       fS.hidden=true;f.hidden=false;f.placeholder='e.g. Islamic Theology / Islamic Studies';$('facLbl').textContent='Faculty / Course';
